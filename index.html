@@ -898,11 +898,13 @@
 
       $('loginForm').addEventListener('submit', async event => {
         event.preventDefault();
+        // await 이후 event.currentTarget은 null이 될 수 있으므로 폼을 미리 보관합니다.
+        const form = event.currentTarget;
         if (!configReady || !auth) {
           alert('Firebase 설정 파일(firebase-config.js)을 확인해 주세요.');
           return;
         }
-        setFormBusy(event.currentTarget, true, '로그인 중...');
+        setFormBusy(form, true, '로그인 중...');
         setLoading(true, '로그인 중입니다...');
         try {
           await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPassword').value);
@@ -910,7 +912,7 @@
         } catch (error) {
           alert(authMessage(error));
         } finally {
-          setFormBusy(event.currentTarget, false);
+          setFormBusy(form, false);
           setLoading(false);
         }
       });
@@ -969,6 +971,9 @@
       $('profileModal').addEventListener('click', event => { if (event.target === $('profileModal')) $('profileModal').hidden = true; });
       $('profileForm').addEventListener('submit', async event => {
         event.preventDefault();
+        // 비밀번호 입력 모달을 기다리거나 Firebase 응답을 기다리는 동안에도
+        // 폼 참조가 유지되도록 이벤트 시작 시 저장합니다.
+        const form = event.currentTarget;
         const name = $('profileName').value.trim();
         const newPassword = $('profilePassword').value;
         if (!name) { alert('이름을 입력해 주세요.'); return; }
@@ -976,7 +981,7 @@
           alert('새 비밀번호는 6자 이상이어야 합니다.');
           return;
         }
-        setFormBusy(event.currentTarget, true, '저장 중...');
+        setFormBusy(form, true, '저장 중...');
         setLoading(true, '회원 정보를 저장하고 있습니다...');
         try {
           if (newPassword) {
@@ -995,9 +1000,13 @@
           $('profilePassword').value = '';
           alert('회원 정보가 수정되었습니다.');
         } catch (error) {
-          alert(authMessage(error));
+          if (newPassword && ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-mismatch'].includes(error.code)) {
+            alert('현재 비밀번호가 올바르지 않습니다.');
+          } else {
+            alert(authMessage(error));
+          }
         } finally {
-          setFormBusy(event.currentTarget, false);
+          setFormBusy(form, false);
           setLoading(false);
         }
       });
