@@ -1,0 +1,5 @@
+# Firebase 웹 설정 파일(로컬용)
+firebase-config.js
+.env
+.env.*
+!.env.example

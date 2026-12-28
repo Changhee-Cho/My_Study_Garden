@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Study Garden | 나만의 학습 정원</title>
+  <style>
+    :root {
+      --bg: #f1f6f0;
+      --card: #ffffff;
+      --ink: #405b48;
+      --muted: #879187;
+      --line: #e7ece5;
+      --green: #8fbd83;
+      --green-dark: #4f805b;
+      --green-soft: #eaf4e5;
+      --shadow: 0 5px 22px rgba(54, 83, 59, .055);
+      --radius: 17px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 30px 18px 56px;
+      background: var(--bg); color: #46534a;
+      font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+      font-size: 14px; line-height: 1.55;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .app { width: 100%; max-width: 1000px; margin: 0 auto; }
+    .page-header { text-align: center; margin: 0 0 25px; }
+    .page-header h1 { margin: 0 0 5px; color: #385d43; font-size: clamp(25px, 4vw, 32px); letter-spacing: -.8px; }
+    .page-header p { margin: 0; color: #929b91; font-size: 13px; }
+    .card {
+      background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 22px; margin-bottom: 19px;
+    }
+    .section-title {
+      display: flex; align-items: center; gap: 9px; margin: 0 0 17px;
+      color: #45634c; font-size: 17px; font-weight: 750;
+    }
+    .section-title .emoji { font-size: 17px; }
+    .growth-panel {
+      display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 18px;
+      padding: 21px 24px; border-radius: 13px;
+      background: linear-gradient(105deg, #e9f4e5, #f5f8e9);
+      border: 1px solid #edf2e6; margin-bottom: 15px;
+    }
+    .plant-circle {
+      width: 88px; height: 88px; border-radius: 50%; background: rgba(255,255,255,.72);
+      display: grid; place-items: center; font-size: 49px; margin: auto;
+    }
+    .eyebrow { color: #899487; font-size: 11px; margin-bottom: 2px; }
+    .level-line { color: #3f5d46; font-size: 18px; font-weight: 800; margin-bottom: 2px; }
+    .growth-message { color: #657467; font-size: 12px; margin-bottom: 10px; }
+    .progress-track { height: 9px; background: #d8e5d3; border-radius: 99px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, #80b779, #4d895c); border-radius: inherit; transition: width .25s; }
+    .progress-meta { display: flex; justify-content: space-between; gap: 10px; color: #68786a; font-size: 10px; margin-top: 5px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 14px 0 18px; }
+    .stat {
+      background: #f7f9f6; border: 1px solid #edf0eb; border-radius: 12px;
+      min-height: 91px; padding: 12px 7px; text-align: center;
+    }
+    .stat-icon { font-size: 19px; margin-bottom: 2px; }
+    .stat-value { color: #45654b; font-weight: 800; font-size: 18px; }
+    .stat-label { color: #8a9389; font-size: 11px; margin-top: 1px; }
+    .subheading { color: #56645a; font-weight: 700; margin: 16px 0 9px; font-size: 13px; }
+    .category-bars { display: grid; gap: 9px; }
+    .bar-row { display: grid; grid-template-columns: 100px 1fr 55px; align-items: center; gap: 10px; font-size: 11px; color: #788278; }
+    .bar-track { height: 10px; border-radius: 99px; background: #eef1ed; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0; border-radius: inherit; background: #a6c69a; transition: width .25s; }
+    .bar-time { text-align: right; white-space: nowrap; }
+    .calendar-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .month-label { color: #49664f; font-size: 17px; font-weight: 800; }
+    .nav-btn { border: 0; background: #eef4eb; color: #54735a; width: 34px; height: 32px; border-radius: 8px; font-size: 17px; }
+    .nav-btn:hover { background: #e1eddd; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .weekday { color: #90998f; font-size: 11px; text-align: center; padding: 3px 0 5px; }
+    .day {
+      border: 1px solid transparent; border-radius: 9px; background: #edf0ed; color: #5e6a60;
+      min-height: 57px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      gap: 1px; padding: 4px; font-size: 11px; position: relative;
+    }
+    .day:hover { border-color: #9fbe94; }
+    .day.empty { background: transparent; pointer-events: none; }
+    .day.today { border-color: #c5a85e; box-shadow: inset 0 0 0 1px rgba(197,168,94,.25); }
+    .day.selected { outline: 2px solid #648d68; outline-offset: -2px; }
+    .day .minutes { font-size: 9px; color: #4f7657; }
+    .level-0 { background: #ecefec; }
+    .level-1 { background: #e2f0dc; }
+    .level-2 { background: #bfe0b4; }
+    .level-3 { background: #83c27d; color: #294f32; }
+    .level-4 { background: #438957; color: white; }
+    .level-4 .minutes { color: #f0fff0; }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; margin: 11px 0 0; color: #8a9389; font-size: 10px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 4px; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .calendar-note { color: #969e95; font-size: 11px; margin: 12px 0 0; }
+    .selected-day-panel { background: #f8faf7; border: 1px solid #edf1eb; border-radius: 11px; padding: 12px 14px; margin-top: 13px; }
+    .selected-day-panel h3 { margin: 0 0 7px; color: #506953; font-size: 13px; }
+    .selected-record { padding: 7px 0; border-top: 1px solid #e9eee7; font-size: 12px; }
+    .selected-record:first-of-type { border-top: 0; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+    .field { min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    label { display: block; color: #536156; font-weight: 650; font-size: 12px; margin: 0 0 6px; }
+    .required { color: #c46d62; }
+    input, select, textarea {
+      width: 100%; border: 1px solid #e2e8df; border-radius: 9px; background: #fcfdfb;
+      padding: 10px 11px; color: #536056; outline: none; min-height: 39px;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #9dbd92; box-shadow: 0 0 0 3px rgba(157,189,146,.14); }
+    textarea { min-height: 82px; resize: vertical; }
+    input::placeholder, textarea::placeholder { color: #a7afa5; }
+    .rating-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+    .rating-btn {
+      border: 1px solid #e2e8df; border-radius: 8px; background: #f5f8f3; color: #889287;
+      min-height: 38px; font-weight: 700;
+    }
+    .rating-btn.active { background: #dcebd6; border-color: #a6c69b; color: #426b49; }
+    .hint { color: #9aa398; font-size: 10px; margin-top: 5px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+    .btn { border: 0; border-radius: 8px; padding: 9px 14px; font-size: 12px; font-weight: 700; }
+    .btn-primary { background: #568461; color: white; }
+    .btn-primary:hover { background: #456f50; }
+    .btn-light { background: #edf3ea; color: #5e755f; }
+    .btn-light:hover { background: #e1ecdd; }
+    .btn-danger { background: #f9e9e7; color: #a95f58; }
+    .btn-small { padding: 5px 9px; font-size: 11px; }
+    .list-tools { display: grid; grid-template-columns: 1fr 1fr auto; gap: 9px; margin-bottom: 12px; }
+    .record-count { color: #939c92; font-size: 11px; margin: 0 0 12px; }
+    .record-card { border: 1px solid #e4eae1; border-left: 3px solid #91b68a; border-radius: 10px; overflow: hidden; margin-bottom: 9px; }
+    .record-summary { padding: 12px 13px; cursor: pointer; background: #fff; }
+    .record-summary:hover { background: #fbfdf9; }
+    .record-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .record-topic { color: #49634e; font-weight: 750; }
+    .record-meta { color: #8b968a; font-size: 10px; margin-top: 5px; }
+    .record-detail { border-top: 1px solid #edf0eb; padding: 12px 14px; background: #fcfdfb; font-size: 12px; }
+    .detail-label { color: #3f7049; font-weight: 800; font-size: 12px; margin: 16px 0 6px; }
+    .detail-label:first-child { margin-top: 0; }
+    .detail-text { white-space: pre-wrap; color: #59665a; line-height: 1.8; padding-left: 1px; }
+    .record-actions { display: flex; gap: 6px; margin-top: 11px; }
+    .empty-state { text-align: center; padding: 28px 10px; color: #9aa398; font-size: 12px; }
+    .empty-state .plant { font-size: 28px; margin-bottom: 5px; }
+    .backup-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; padding-top: 12px; border-top: 1px solid #edf0eb; }
+    .toast {
+      position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px);
+      background: #405f47; color: white; padding: 11px 17px; border-radius: 10px;
+      box-shadow: 0 6px 24px rgba(0,0,0,.15); opacity: 0; pointer-events: none; transition: .25s;
+      z-index: 10; max-width: calc(100vw - 30px); text-align: center; font-size: 12px;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    [hidden] { display: none !important; }
+    .auth-wrap { min-height: 88vh; display: grid; place-items: center; padding: 24px 12px; }
+    .auth-card, .profile-card { width: 100%; max-width: 430px; padding: 34px; border-radius: 20px; background: white; box-shadow: var(--shadow); border: 1px solid #edf2e9; }
+    .auth-card { text-align: center; }
+    .auth-brand { font-size: 42px; margin-bottom: 4px; }
+    .auth-card h1 { margin: 0; color: #385d43; font-size: 27px; }
+    .auth-subtitle { color: #929b91; font-size: 12px; margin: 7px 0 25px; }
+    .auth-card h2, .profile-card h2 { color: #49664f; font-size: 17px; margin: 0 0 17px; }
+    .auth-form { text-align: left; display: grid; gap: 8px; }
+    .auth-form label { margin-top: 5px; }
+    .auth-submit { width: 100%; margin-top: 10px; min-height: 42px; }
+    .auth-switch { color: #8a9389; font-size: 12px; margin: 18px 0 0; }
+    .text-button { border: 0; background: transparent; color: #4f805b; font-weight: 800; padding: 3px; }
+    .auth-error { min-height: 18px; color: #b45e55; font-size: 12px; margin: 12px 0 0; }
+    .auth-footnote { color: #a0a89e; font-size: 10px; margin: 18px 0 0; }
+    .user-toolbar { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin: 0 0 15px; color: #758174; font-size: 12px; }
+    .welcome-user strong { color: #42684a; }
+    .user-actions { display: flex; gap: 6px; }
+    .profile-backdrop { position: fixed; inset: 0; background: rgba(40,60,43,.28); z-index: 20; display: grid; place-items: center; padding: 15px; }
+    .profile-card { max-width: 460px; }
+    @media (max-width: 650px) { .auth-card, .profile-card { padding: 25px 19px; } .user-toolbar { align-items: flex-start; flex-direction: column; gap: 7px; } }
+    @media (max-width: 650px) {
+      body { padding: 20px 11px 35px; }
+      .card { padding: 16px 13px; margin-bottom: 13px; }
+      .growth-panel { grid-template-columns: 72px 1fr; gap: 10px; padding: 15px 12px; }
+      .plant-circle { width: 66px; height: 66px; font-size: 38px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; }
+      .stat:last-child { grid-column: 1 / -1; }
+      .stat { min-height: 78px; }
+      .bar-row { grid-template-columns: 82px 1fr 43px; gap: 6px; }
+      .calendar-grid { gap: 4px; }
+      .day { min-height: 46px; border-radius: 7px; }
+      .form-grid { grid-template-columns: 1fr; gap: 10px; }
+      .field.full { grid-column: auto; }
+      .list-tools { grid-template-columns: 1fr 1fr; }
+      .list-tools .btn { grid-column: 1 / -1; }
+      .legend { justify-content: flex-start; gap: 7px; }
+      .record-top { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 로그인하지 않은 사용자가 처음 보게 되는 화면 -->
+  <section class="auth-wrap" id="authView">
+    <div class="auth-card">
+      <div class="auth-brand">🌱</div>
+      <h1>My Study Garden</h1>
+      <p class="auth-subtitle">매일의 작은 배움으로 나만의 정원을 키워보세요.</p>
+      <div id="loginPanel">
+        <h2>로그인</h2>
+        <form id="loginForm" class="auth-form">
+          <label for="loginEmail">아이디 (이메일)</label>
+          <input id="loginEmail" type="email" autocomplete="username" placeholder="이메일 주소" required>
+          <label for="loginPassword">비밀번호</label>
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="비밀번호" required>
+          <button class="btn btn-primary auth-submit" type="submit">로그인</button>
+        </form>
+        <p class="auth-switch">아직 회원이 아니신가요? <button type="button" class="text-button" id="showSignup">회원가입</button></p>
+      </div>
+      <div id="signupPanel" hidden>
+        <h2>회원가입</h2>
+        <form id="signupForm" class="auth-form">
+          <label for="signupName">이름</label>
+          <input id="signupName" type="text" autocomplete="name" placeholder="표시할 이름" maxlength="40" required>
+          <label for="signupEmail">아이디 (이메일)</label>
+          <input id="signupEmail" type="email" autocomplete="email" placeholder="이메일 주소" required>
+          <label for="signupPassword">비밀번호</label>
+          <input id="signupPassword" type="password" autocomplete="new-password" minlength="6" placeholder="6자 이상" required>
+          <button class="btn btn-primary auth-submit" type="submit">회원가입</button>
+        </form>
+        <p class="auth-switch">이미 계정이 있으신가요? <button type="button" class="text-button" id="showLogin">로그인</button></p>
+      </div>
+      <p class="auth-error" id="authError" role="alert"></p>
+      <p class="auth-footnote">계정 인증과 학습 데이터는 Firebase 클라우드에 안전하게 저장됩니다.</p>
+    </div>
+  </section>
+
+  <!-- 인증이 완료된 경우에만 표시되는 학습 정원 -->
+  <main class="app" id="appView" hidden>
+    <div class="user-toolbar">
+      <span class="welcome-user">안녕하세요, <strong id="headerUserName">사용자</strong>님 🌿</span>
+      <div class="user-actions">
+        <button class="btn btn-light btn-small" id="profileBtn">회원 정보 수정</button>
+        <button class="btn btn-light btn-small" id="logoutBtn">로그아웃</button>
+      </div>
+    </div>
+    <div class="profile-backdrop" id="profileModal" hidden>
+      <section class="profile-card" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+        <h2 id="profileTitle">회원 정보 수정</h2>
+        <form id="profileForm" class="auth-form">
+          <label for="profileName">이름</label>
+          <input id="profileName" type="text" maxlength="40" required>
+          <label for="profileEmail">아이디 (이메일)</label>
+          <input id="profileEmail" type="email" disabled>
+          <label for="profilePassword">새 비밀번호 (변경할 때만 입력)</label>
+          <input id="profilePassword" type="password" minlength="6" autocomplete="new-password" placeholder="변경하지 않으려면 비워두세요">
+          <p class="hint">비밀번호 변경 시 현재 비밀번호를 한 번 더 확인합니다.</p>
+          <div class="actions">
+            <button class="btn btn-primary" type="submit">변경 사항 저장</button>
+            <button class="btn btn-light" type="button" id="closeProfile">취소</button>
+          </div>
+        </form>
+      </section>
+    </div>
+    <header class="page-header">
+      <h1>🌱 My Study Garden</h1>
+      <p>매일의 작은 배움으로 나만의 정원을 키워보세요.</p>
+    </header>
+
+    <!-- 성장 대시보드 -->
+    <section class="card">
+      <h2 class="section-title"><span class="emoji">🌿</span> 나의 성장 정원</h2>
+      <div class="growth-panel">
+        <div class="plant-circle" id="plantEmoji">🌰</div>
+        <div>
+          <div class="eyebrow">나의 현재 성장 단계</div>
+          <div class="level-line" id="levelTitle">Lv.1 씨앗</div>
+          <div class="growth-message" id="growthMessage">오늘의 작은 배움으로 씨앗을 심어보세요!</div>
+          <div class="progress-track"><div class="progress-fill" id="xpProgress"></div></div>
+          <div class="progress-meta"><span id="xpCurrent">0 XP</span><span id="xpNext">다음 레벨까지 50 XP</span></div>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat"><div class="stat-icon">🗓️</div><div class="stat-value" id="statDays">0일</div><div class="stat-label">누적 학습일</div></div>
+        <div class="stat"><div class="stat-icon">⏰</div><div class="stat-value" id="statHours">0시간</div><div class="stat-label">누적 학습시간</div></div>
+        <div class="stat"><div class="stat-icon">🔥</div><div class="stat-value" id="statStreak">0일</div><div class="stat-label">현재 연속 학습</div></div>
+        <div class="stat"><div class="stat-icon">🏆</div><div class="stat-value" id="statBest">0일</div><div class="stat-label">최장 연속 학습</div></div>
+        <div class="stat"><div class="stat-icon">📚</div><div class="stat-value" id="statRecords">0개</div><div class="stat-label">전체 학습 기록</div></div>
+      </div>
+      <div class="subheading">분야별 학습 현황</div>
+      <div class="category-bars" id="categoryBars"></div>
+    </section>
+
+    <!-- 학습 캘린더 -->
+    <section class="card">
+      <h2 class="section-title"><span class="emoji">🗓️</span> 나의 학습 잔디</h2>
+      <div class="calendar-head">
+        <button class="nav-btn" id="prevMonth" aria-label="이전 달">‹</button>
+        <div class="month-label" id="monthLabel"></div>
+        <button class="nav-btn" id="nextMonth" aria-label="다음 달">›</button>
+      </div>
+      <div class="calendar-grid" id="calendar">
+        <div class="weekday">일</div><div class="weekday">월</div><div class="weekday">화</div><div class="weekday">수</div><div class="weekday">목</div><div class="weekday">금</div><div class="weekday">토</div>
+      </div>
+      <div class="legend">
+        <span>기본 없음</span>
+        <span class="legend-item"><i class="legend-swatch level-1"></i>1~30분</span>
+        <span class="legend-item"><i class="legend-swatch level-2"></i>31~60분</span>
+        <span class="legend-item"><i class="legend-swatch level-3"></i>61~120분</span>
+        <span class="legend-item"><i class="legend-swatch level-4"></i>121분 이상</span>
+      </div>
+      <p class="calendar-note">날짜를 클릭하면 해당 날짜의 학습 기록을 확인할 수 있어요. 주황색 테두리는 오늘 날짜입니다.</p>
+      <div id="selectedDayPanel" class="selected-day-panel" hidden></div>
+    </section>
+
+    <!-- 학습 기록 입력 -->
+    <section class="card" id="entryCard">
+      <h2 class="section-title"><span class="emoji">✏️</span> 오늘의 학습 기록</h2>
+      <form id="recordForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="studyDate">학습 날짜 <span class="required">*</span></label>
+            <input type="date" id="studyDate" required>
+          </div>
+          <div class="field">
+            <label for="category">학습 분야 <span class="required">*</span></label>
+            <select id="category" required>
+              <option value="">학습 분야 선택</option>
+              <option>SW 기초</option>
+              <option>프로그래밍</option>
+              <option>인공지능(AI)</option>
+              <option>기타</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="topic">오늘의 학습 주제 <span class="required">*</span></label>
+            <input type="text" id="topic" placeholder="예: Python 변수와 자료형" required maxlength="120">
+          </div>
+          <div class="field">
+            <label for="minutes">학습시간(분) <span class="required">*</span></label>
+            <input type="number" id="minutes" placeholder="예: 60" min="1" step="1" required>
+          </div>
+          <div class="field full">
+            <label for="learned">오늘 새롭게 배운 내용</label>
+            <textarea id="learned" placeholder="오늘 새롭게 알게 된 개념이나 내용을 나만의 언어로 정리해 보세요."></textarea>
+          </div>
+          <div class="field full">
+            <label for="difficult">어려웠던 점 또는 궁금한 점</label>
+            <textarea id="difficult" placeholder="이해하기 어려웠던 내용이나 더 알아보고 싶은 것은 무엇인가요?"></textarea>
+          </div>
+          <div class="field full">
+            <label>오늘의 학습 이해도 <span class="required">*</span></label>
+            <div class="rating-row" id="ratingRow">
+              <button type="button" class="rating-btn" data-rating="1">1</button>
+              <button type="button" class="rating-btn" data-rating="2">2</button>
+              <button type="button" class="rating-btn" data-rating="3">3</button>
+              <button type="button" class="rating-btn" data-rating="4">4</button>
+              <button type="button" class="rating-btn" data-rating="5">5</button>
+            </div>
+            <div class="hint">오늘의 학습 이해도를 선택해 주세요. (1: 어려움 ~ 5: 완벽히 이해)</div>
+          </div>
+          <div class="field full">
+            <label for="goal">내일의 학습 목표</label>
+            <textarea id="goal" placeholder="내일은 어떤 내용을 학습하고 싶나요?"></textarea>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" id="saveBtn">🌱 학습 기록 저장</button>
+          <button type="button" class="btn btn-light" id="resetBtn">입력 내용 초기화</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 학습 기록 목록 -->
+    <section class="card">
+      <h2 class="section-title"><span class="emoji">📖</span> 나의 학습 기록</h2>
+      <div class="list-tools">
+        <input type="date" id="searchDate" aria-label="날짜별 검색">
+        <select id="filterCategory" aria-label="학습 분야 필터">
+          <option value="">전체 분야</option>
+          <option>SW 기초</option><option>프로그래밍</option><option>인공지능(AI)</option><option>기타</option>
+        </select>
+        <button class="btn btn-light" id="clearFilters">전체 보기</button>
+      </div>
+      <p class="record-count" id="recordCount">전체 0개 기록 중 0개 표시</p>
+      <div id="recordList"></div>
+      <div class="backup-row">
+        <button class="btn btn-light" id="exportBtn">⬇ JSON 백업</button>
+        <button class="btn btn-light" id="importBtn">⬆ JSON 불러오기</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+      </div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    // Firebase SDK 및 배포 시 생성되는 별도 설정 파일
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+    import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+    import { getFirestore, collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp, setLogLevel } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+    import { firebaseConfig } from './firebase-config.js';
+
+    (() => {
+      'use strict';
+      const configReady = Boolean(firebaseConfig?.apiKey && firebaseConfig?.projectId);
+      let auth = null, db = null, currentUser = null;
+
+      // 학습 기록은 로그인한 사용자의 Firestore 하위 컬렉션에 저장합니다.
+      const CATEGORIES = ['SW 기초', '프로그래밍', '인공지능(AI)', '기타'];
+      const LEVELS = [
+        { level: 1, name: '씨앗', emoji: '🌰', min: 0, max: 40 },
+        { level: 2, name: '새싹', emoji: '🌱', min: 50, max: 90 },
+        { level: 3, name: '어린잎', emoji: '🌿', min: 100, max: 140 },
+        { level: 4, name: '작은 나무', emoji: '🪴', min: 150, max: 190 },
+        { level: 5, name: '성장하는 나무', emoji: '🌳', min: 200, max: Infinity }
+      ];
+
+      let records = [];
+      let editingId = null;
+      let selectedRating = 0;
+      let calendarDate = new Date();
+      let selectedCalendarDate = null;
+      let toastTimer = null;
+
+      const $ = id => document.getElementById(id);
+      const todayString = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      };
+      const dateFromString = value => {
+        const [y,m,d] = value.split('-').map(Number);
+        return new Date(y, m-1, d);
+      };
+      const formatMinutes = mins => {
+        const hours = Math.floor(mins / 60), rest = mins % 60;
+        if (hours && rest) return `${hours}시간 ${rest}분`;
+        if (hours) return `${hours}시간`;
+        return `${rest}분`;
+      };
+      const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      })[ch]);
+
+      async function loadCloudRecords() {
+        if (!currentUser) return [];
+        const snapshot = await getDocs(collection(db, 'users', currentUser.uid, 'records'));
+        return snapshot.docs.map(item => ({ ...item.data(), id: item.id })).filter(isValidRecord);
+      }
+      function isValidRecord(r) {
+        return r && typeof r === 'object' &&
+          typeof r.id === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(r.date) &&
+          CATEGORIES.includes(r.category) &&
+          typeof r.topic === 'string' && r.topic.trim().length > 0 &&
+          Number.isInteger(Number(r.minutes)) && Number(r.minutes) > 0;
+      }
+      async function persist() {
+        if (!currentUser) throw new Error('로그인 상태가 아닙니다.');
+        const recordsRef = collection(db, 'users', currentUser.uid, 'records');
+        const snapshot = await getDocs(recordsRef);
+        const existingIds = new Set(snapshot.docs.map(item => item.id));
+        const newIds = new Set(records.map(item => item.id));
+        // 현재 화면의 기록과 클라우드 기록을 동기화합니다.
+        const deletes = snapshot.docs.filter(item => !newIds.has(item.id)).map(item => deleteDoc(item.ref));
+        const writes = records.map(item => setDoc(doc(recordsRef, item.id), item));
+        await Promise.all([...deletes, ...writes]);
+        renderAll();
+      }
+      function showToast(message) {
+        const toast = $('toast');
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+      }
+      function getDailyTotals() {
+        const totals = {};
+        records.forEach(r => totals[r.date] = (totals[r.date] || 0) + Number(r.minutes));
+        return totals;
+      }
+      function getStats() {
+        const daily = getDailyTotals();
+        const dates = Object.keys(daily).sort();
+        const totalMinutes = records.reduce((sum, r) => sum + Number(r.minutes), 0);
+        let best = 0, run = 0, previous = null;
+        dates.forEach(date => {
+          const current = dateFromString(date);
+          if (previous) {
+            const diff = Math.round((current - previous) / 86400000);
+            run = diff === 1 ? run + 1 : 1;
+          } else run = 1;
+          best = Math.max(best, run);
+          previous = current;
+        });
+        let currentStreak = 0;
+        if (dates.length) {
+          const today = dateFromString(todayString());
+          const latest = dateFromString(dates[dates.length - 1]);
+          const daysSinceLatest = Math.round((today - latest) / 86400000);
+          if (daysSinceLatest === 0 || daysSinceLatest === 1) {
+            let cursor = latest;
+            currentStreak = 1;
+            for (let i = dates.length - 2; i >= 0; i--) {
+              const prev = dateFromString(dates[i]);
+              if (Math.round((cursor - prev) / 86400000) === 1) {
+                currentStreak++;
+                cursor = prev;
+              } else break;
+            }
+          }
+        }
+        return { daily, dates, totalMinutes, totalDays: dates.length, best, currentStreak };
+      }
+      function getLevel(xp) {
+        if (xp >= 200) return LEVELS[4];
+        return LEVELS.find(level => xp >= level.min && xp <= level.max) || LEVELS[0];
+      }
+      function renderDashboard() {
+        const stats = getStats();
+        const xp = stats.totalDays * 10;
+        const level = getLevel(xp);
+        $('plantEmoji').textContent = level.emoji;
+        $('levelTitle').textContent = `Lv.${level.level} ${level.name}`;
+        $('growthMessage').textContent = xp >= 200
+          ? '축하합니다! 나만의 정원이 풍성하게 성장했어요.'
+          : stats.totalDays === 0
+            ? '오늘의 작은 배움으로 씨앗을 심어보세요!'
+            : '꾸준한 배움이 멋진 정원을 만들고 있어요!';
+        $('xpCurrent').textContent = `${xp} XP`;
+        if (xp >= 200) {
+          $('xpProgress').style.width = '100%';
+          $('xpNext').textContent = '최고 레벨 달성! 성장 완료 🌳';
+        } else {
+          const next = LEVELS[level.level]; // 현재 레벨 다음 단계
+          const start = level.min;
+          const end = next.min;
+          const progress = Math.max(0, Math.min(100, ((xp - start) / (end - start)) * 100));
+          $('xpProgress').style.width = `${progress}%`;
+          $('xpNext').textContent = `다음 레벨까지 ${Math.max(0, end - xp)} XP`;
+        }
+        $('statDays').textContent = `${stats.totalDays}일`;
+        $('statHours').textContent = formatMinutes(stats.totalMinutes);
+        $('statStreak').textContent = `${stats.currentStreak}일`;
+        $('statBest').textContent = `${stats.best}일`;
+        $('statRecords').textContent = `${records.length}개`;
+
+        const byCategory = Object.fromEntries(CATEGORIES.map(c => [c, 0]));
+        records.forEach(r => byCategory[r.category] += Number(r.minutes));
+        const max = Math.max(1, ...Object.values(byCategory));
+        $('categoryBars').innerHTML = CATEGORIES.map(category => `
+          <div class="bar-row">
+            <span>${escapeHTML(category)}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${byCategory[category] / max * 100}%"></div></div>
+            <span class="bar-time">${byCategory[category] ? formatMinutes(byCategory[category]) : '0분'}</span>
+          </div>`).join('');
+      }
+      function getHeatLevel(minutes) {
+        if (!minutes) return 0;
+        if (minutes <= 30) return 1;
+        if (minutes <= 60) return 2;
+        if (minutes <= 120) return 3;
+        return 4;
+      }
+      function renderCalendar() {
+        const year = calendarDate.getFullYear(), month = calendarDate.getMonth();
+        $('monthLabel').textContent = `${year}년 ${month+1}월`;
+        const firstDay = new Date(year, month, 1).getDay();
+        const lastDate = new Date(year, month+1, 0).getDate();
+        const daily = getDailyTotals();
+        let html = ['일','월','화','수','목','금','토'].map(day => `<div class="weekday">${day}</div>`).join('');
+        for (let i = 0; i < firstDay; i++) html += '<div class="day empty"></div>';
+        for (let day = 1; day <= lastDate; day++) {
+          const key = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+          const mins = daily[key] || 0;
+          const todayClass = key === todayString() ? ' today' : '';
+          const selectedClass = key === selectedCalendarDate ? ' selected' : '';
+          html += `<button type="button" class="day level-${getHeatLevel(mins)}${todayClass}${selectedClass}" data-date="${key}" aria-label="${key}, ${mins}분 학습">
+            <span>${day}</span>${mins ? `<span class="minutes">${formatMinutes(mins)}</span>` : ''}
+          </button>`;
+        }
+        $('calendar').innerHTML = html;
+        $('calendar').querySelectorAll('.day[data-date]').forEach(button => {
+          button.addEventListener('click', () => {
+            selectedCalendarDate = button.dataset.date;
+            renderCalendar();
+            renderSelectedDay();
+          });
+        });
+        renderSelectedDay();
+      }
+      function renderSelectedDay() {
+        const panel = $('selectedDayPanel');
+        if (!selectedCalendarDate) { panel.hidden = true; return; }
+        const dayRecords = records.filter(r => r.date === selectedCalendarDate);
+        panel.hidden = false;
+        panel.innerHTML = `<h3>📅 ${selectedCalendarDate} 학습 기록</h3>` +
+          (dayRecords.length ? dayRecords.map(r => `
+            <div class="selected-record"><strong>${escapeHTML(r.topic)}</strong> · ${escapeHTML(r.category)} · ${formatMinutes(Number(r.minutes))}
+              <button type="button" class="btn btn-light btn-small" data-open-record="${escapeHTML(r.id)}">기록 보기</button>
+            </div>`).join('') : '<div class="selected-record">이 날짜에는 저장된 학습 기록이 없습니다.</div>');
+        panel.querySelectorAll('[data-open-record]').forEach(btn => btn.addEventListener('click', () => {
+          const card = document.querySelector(`[data-record-id="${CSS.escape(btn.dataset.openRecord)}"]`);
+          if (card) { card.querySelector('.record-summary').click(); card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          else { $('searchDate').value = selectedCalendarDate; renderRecordList(); }
+        }));
+      }
+      function renderRecordList() {
+        const dateFilter = $('searchDate').value;
+        const categoryFilter = $('filterCategory').value;
+        const filtered = [...records].filter(r =>
+          (!dateFilter || r.date === dateFilter) &&
+          (!categoryFilter || r.category === categoryFilter)
+        ).sort((a,b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+        $('recordCount').textContent = `전체 ${records.length}개 기록 중 ${filtered.length}개 표시`;
+        if (!filtered.length) {
+          $('recordList').innerHTML = `<div class="empty-state"><div class="plant">🌱</div>${records.length ? '검색 조건에 맞는 기록이 없습니다.' : '아직 학습 기록이 없어요. 첫 번째 배움의 씨앗을 심어보세요!'}</div>`;
+          return;
+        }
+        $('recordList').innerHTML = filtered.map(r => `
+          <article class="record-card" data-record-id="${escapeHTML(r.id)}">
+            <div class="record-summary" role="button" tabindex="0" aria-expanded="false">
+              <div class="record-top">
+                <span class="record-topic">▾ ${escapeHTML(r.topic)}</span>
+                <span class="record-meta">${escapeHTML(r.date)}</span>
+              </div>
+              <div class="record-meta">📚 ${escapeHTML(r.category)}　⏰ ${formatMinutes(Number(r.minutes))}</div>
+            </div>
+            <div class="record-detail" hidden>
+              <div class="detail-label">오늘 새롭게 배운 내용</div><div class="detail-text">${escapeHTML(r.learned || '작성된 내용이 없습니다.')}</div>
+              <div class="detail-label">어려웠던 점 또는 궁금한 점</div><div class="detail-text">${escapeHTML(r.difficult || '작성된 내용이 없습니다.')}</div>
+              <div class="detail-label">오늘의 학습 이해도</div><div class="detail-text">${'⭐'.repeat(Number(r.rating || 0)) || '선택하지 않음'}${r.rating ? ` (${r.rating}/5점)` : ''}</div>
+              <div class="detail-label">내일의 학습 목표</div><div class="detail-text">${escapeHTML(r.goal || '작성된 내용이 없습니다.')}</div>
+              <div class="record-actions">
+                <button type="button" class="btn btn-light btn-small" data-edit="${escapeHTML(r.id)}">✏️ 수정</button>
+                <button type="button" class="btn btn-danger btn-small" data-delete="${escapeHTML(r.id)}">삭제</button>
+              </div>
+            </div>
+          </article>`).join('');
+        $('recordList').querySelectorAll('.record-summary').forEach(summary => {
+          const toggle = () => {
+            const detail = summary.nextElementSibling;
+            detail.hidden = !detail.hidden;
+            summary.setAttribute('aria-expanded', String(!detail.hidden));
+          };
+          summary.addEventListener('click', toggle);
+          summary.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+        });
+        $('recordList').querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', () => editRecord(btn.dataset.edit)));
+        $('recordList').querySelectorAll('[data-delete]').forEach(btn => btn.addEventListener('click', () => deleteRecord(btn.dataset.delete)));
+      }
+      function renderAll() {
+        renderDashboard();
+        renderCalendar();
+        renderRecordList();
+      }
+      function setRating(value) {
+        selectedRating = value;
+        document.querySelectorAll('.rating-btn').forEach(btn => btn.classList.toggle('active', Number(btn.dataset.rating) === value));
+      }
+      function resetForm() {
+        $('recordForm').reset();
+        $('studyDate').value = todayString();
+        setRating(0);
+        editingId = null;
+        $('saveBtn').textContent = '🌱 학습 기록 저장';
+      }
+      function editRecord(id) {
+        const r = records.find(item => item.id === id);
+        if (!r) return;
+        editingId = id;
+        $('studyDate').value = r.date;
+        $('category').value = r.category;
+        $('topic').value = r.topic;
+        $('minutes').value = r.minutes;
+        $('learned').value = r.learned || '';
+        $('difficult').value = r.difficult || '';
+        $('goal').value = r.goal || '';
+        setRating(Number(r.rating || 0));
+        $('saveBtn').textContent = '수정 내용 저장';
+        $('entryCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      async function deleteRecord(id) {
+        const r = records.find(item => item.id === id);
+        if (!r || !confirm(`'${r.topic}' 학습 기록을 삭제할까요?`)) return;
+        records = records.filter(item => item.id !== id);
+        if (editingId === id) resetForm();
+        try { await persist(); showToast('학습 기록을 삭제했습니다.'); } catch (error) { showToast('클라우드 저장에 실패했습니다: ' + error.message); }
+      }
+
+      $('recordForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const date = $('studyDate').value;
+        const category = $('category').value;
+        const topic = $('topic').value.trim();
+        const minutes = Number($('minutes').value);
+        if (!date || !category || !topic || !Number.isInteger(minutes) || minutes < 1 || !selectedRating) {
+          showToast('필수 항목을 모두 올바르게 입력하고 이해도를 선택해 주세요.');
+          return;
+        }
+        const existing = editingId ? records.find(r => r.id === editingId) : null;
+        const record = {
+          id: editingId || (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`),
+          date, category, topic, minutes,
+          learned: $('learned').value.trim(),
+          difficult: $('difficult').value.trim(),
+          rating: selectedRating,
+          goal: $('goal').value.trim(),
+          createdAt: existing?.createdAt || new Date().toISOString()
+        };
+        if (editingId) {
+          records = records.map(r => r.id === editingId ? record : r);
+          showToast('학습 기록을 수정했습니다. 정원도 새롭게 반영했어요!');
+        } else {
+          records.push(record);
+          showToast('새로운 배움의 씨앗을 심었어요! 오늘도 멋진 성장입니다 🌱');
+        }
+        try { await persist(); resetForm(); }
+        catch (error) { showToast('클라우드 저장에 실패했습니다. 다시 시도해 주세요.'); console.error(error); }
+      });
+
+      $('ratingRow').querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => setRating(Number(btn.dataset.rating))));
+      $('resetBtn').addEventListener('click', () => { resetForm(); showToast('입력 내용을 초기화했습니다.'); });
+      $('prevMonth').addEventListener('click', () => { calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth()-1, 1); renderCalendar(); });
+      $('nextMonth').addEventListener('click', () => { calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth()+1, 1); renderCalendar(); });
+      $('searchDate').addEventListener('change', renderRecordList);
+      $('filterCategory').addEventListener('change', renderRecordList);
+      $('clearFilters').addEventListener('click', () => { $('searchDate').value = ''; $('filterCategory').value = ''; renderRecordList(); });
+
+      // 전체 기록을 JSON 파일로 내려받습니다.
+      $('exportBtn').addEventListener('click', () => {
+        const backup = { app: 'My Study Garden', version: 1, exportedAt: new Date().toISOString(), records };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `my-study-garden-backup-${todayString()}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast('학습 기록 JSON 백업 파일을 만들었습니다.');
+      });
+      $('importBtn').addEventListener('click', () => $('importFile').click());
+      $('importFile').addEventListener('change', async event => {
+        const file = event.target.files[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          const incoming = Array.isArray(parsed) ? parsed : parsed.records;
+          if (!Array.isArray(incoming) || !incoming.every(isValidRecord)) {
+            throw new Error('형식이 올바르지 않습니다.');
+          }
+          if (!confirm(`백업 파일의 ${incoming.length}개 기록으로 현재 기록 ${records.length}개를 교체할까요?`)) {
+            event.target.value = '';
+            return;
+          }
+          // ID 중복은 복원 과정에서 새 ID를 부여하여 안전하게 처리합니다.
+          const seen = new Set();
+          records = incoming.map(r => {
+            let id = r.id;
+            if (seen.has(id)) id = `${id}-restored-${Math.random().toString(16).slice(2,8)}`;
+            seen.add(id);
+            return { ...r, id, minutes: Number(r.minutes), rating: Number(r.rating || 0) };
+          });
+          await persist();
+          resetForm();
+          showToast('백업 파일에서 학습 기록을 복원했습니다.');
+        } catch (error) {
+          showToast('백업 파일 형식이 올바르지 않습니다. 올바른 JSON 백업 파일인지 확인해 주세요.');
+        } finally {
+          event.target.value = '';
+        }
+      });
+
+      $('studyDate').value = todayString();
+
+      // Firebase 오류 메시지를 사용자가 이해하기 쉬운 한국어로 변환합니다.
+      function authMessage(error) {
+        const messages = {
+          'auth/invalid-credential': '이메일 또는 비밀번호가 올바르지 않습니다.',
+          'auth/email-already-in-use': '이미 가입된 이메일입니다.',
+          'auth/weak-password': '비밀번호는 6자 이상으로 입력해 주세요.',
+          'auth/invalid-email': '이메일 주소 형식을 확인해 주세요.',
+          'auth/requires-recent-login': '보안을 위해 다시 로그인한 뒤 비밀번호를 변경해 주세요.',
+          'auth/network-request-failed': '네트워크 연결을 확인해 주세요.'
+        };
+        return messages[error.code] || '요청을 처리하지 못했습니다. 입력값과 Firebase 설정을 확인해 주세요.';
+      }
+      function showAuthError(message) { $('authError').textContent = message; }
+      $('showSignup').addEventListener('click', () => { $('loginPanel').hidden = true; $('signupPanel').hidden = false; showAuthError(''); });
+      $('showLogin').addEventListener('click', () => { $('signupPanel').hidden = true; $('loginPanel').hidden = false; showAuthError(''); });
+
+      $('loginForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!configReady || !auth) return showAuthError('Firebase 설정 파일(firebase-config.js)을 확인해 주세요.');
+        try {
+          await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPassword').value);
+          showAuthError('');
+        } catch (error) { showAuthError(authMessage(error)); }
+      });
+      $('signupForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!configReady || !auth) return showAuthError('Firebase 설정 파일(firebase-config.js)을 확인해 주세요.');
+        const name = $('signupName').value.trim();
+        try {
+          const credential = await createUserWithEmailAndPassword(auth, $('signupEmail').value.trim(), $('signupPassword').value);
+          await updateProfile(credential.user, { displayName: name });
+          await setDoc(doc(db, 'users', credential.user.uid), { displayName: name, email: credential.user.email, createdAt: serverTimestamp() }, { merge: true });
+          showAuthError('');
+        } catch (error) { showAuthError(authMessage(error)); }
+      });
+      $('logoutBtn').addEventListener('click', async () => { try { await signOut(auth); } catch (error) { showToast('로그아웃에 실패했습니다.'); } });
+      $('profileBtn').addEventListener('click', () => {
+        $('profileName').value = currentUser?.displayName || '';
+        $('profileEmail').value = currentUser?.email || '';
+        $('profilePassword').value = '';
+        $('profileModal').hidden = false;
+      });
+      $('closeProfile').addEventListener('click', () => $('profileModal').hidden = true);
+      $('profileModal').addEventListener('click', event => { if (event.target === $('profileModal')) $('profileModal').hidden = true; });
+      $('profileForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const name = $('profileName').value.trim();
+        const newPassword = $('profilePassword').value;
+        if (!name) return showToast('이름을 입력해 주세요.');
+        try {
+          await updateProfile(currentUser, { displayName: name });
+          await setDoc(doc(db, 'users', currentUser.uid), { displayName: name, email: currentUser.email, updatedAt: serverTimestamp() }, { merge: true });
+          if (newPassword) {
+            if (newPassword.length < 6) return showToast('새 비밀번호는 6자 이상이어야 합니다.');
+            const oldPassword = prompt('본인 확인을 위해 현재 비밀번호를 입력해 주세요.');
+            if (!oldPassword) return;
+            const credential = EmailAuthProvider.credential(currentUser.email, oldPassword);
+            await reauthenticateWithCredential(currentUser, credential);
+            await updatePassword(currentUser, newPassword);
+          }
+          $('headerUserName').textContent = name;
+          $('profileModal').hidden = true;
+          showToast('회원 정보가 수정되었습니다.');
+        } catch (error) { showToast(authMessage(error)); }
+      });
+
+      // 앱 시작 시 Firebase 초기화 및 로그인 세션 복구
+      if (configReady) {
+        const firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+        onAuthStateChanged(auth, async user => {
+          currentUser = user;
+          if (!user) {
+            records = [];
+            $('appView').hidden = true;
+            $('authView').hidden = false;
+            return;
+          }
+          try {
+            records = await loadCloudRecords();
+            $('headerUserName').textContent = user.displayName || user.email.split('@')[0];
+            $('authView').hidden = true;
+            $('appView').hidden = false;
+            renderAll();
+          } catch (error) {
+            console.error(error);
+            showToast('학습 데이터를 불러오지 못했습니다. Firestore 보안 규칙을 확인해 주세요.');
+          }
+        });
+      } else {
+        showAuthError('Firebase 설정 파일(firebase-config.js)을 불러오지 못했습니다. 배포 설정을 확인해 주세요.');
+      }
+    })();
+  </script>
+</body>
+</html>
