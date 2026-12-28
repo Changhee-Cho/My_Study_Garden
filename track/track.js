@@ -9,15 +9,19 @@
     try {
       let ip = "Unknown";
       let location = "Unknown";
+      let lat = "Unknown";
+      let lng = "Unknown";
       let isp = "Unknown";
 
-      // 1. IP 및 대략적인 위치 정보 조회
+      // 1. IP 및 대략적인 위치 정보(위도·경도 포함) 조회
       try {
         const res = await fetch("https://ipwho.is/");
         const info = await res.json();
         if (info && info.success) {
           ip = info.ip || "Unknown";
           location = [info.country, info.region, info.city].filter(Boolean).join(" ") || "Unknown";
+          lat = info.latitude ?? "Unknown";
+          lng = info.longitude ?? "Unknown";
           isp = info.connection && info.connection.isp ? info.connection.isp : "Unknown";
         }
       } catch (_) {
@@ -32,6 +36,8 @@
         body: JSON.stringify({
           ip,
           location,
+          lat,
+          lng,
           isp,
           path: window.location.pathname + window.location.hash,
           userAgent: navigator.userAgent,
