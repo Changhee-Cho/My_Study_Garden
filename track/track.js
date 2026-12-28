@@ -1,6 +1,6 @@
 (function () {
   const ENDPOINT =
-    "https://script.google.com/macros/s/AKfycbxjo2aviq4leC1Lgi_XbZfDmJOtiRo6y9cqy8C4DEGaA_Rlw9ejyH5rg3xtH4P7ZFwT/exec";
+    "https://script.google.com/macros/s/AKfycbyho7o1XyMBY0mq0_4lsXYvJwCiSbJJd7zejXEjbN_KK7wK9pUc9LRhoLLiL3Yn4toK/exec";
 
   async function logVisit() {
     // 같은 탭에서 새로고침 시 중복 기록을 막으려면 아래 주석 해제
