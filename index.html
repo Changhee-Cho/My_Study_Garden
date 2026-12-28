@@ -796,10 +796,13 @@
       function authMessage(error) {
         const messages = {
           'auth/invalid-credential': '아이디 또는 비밀번호가 올바르지 않습니다.',
+          'auth/invalid-login-credentials': '아이디 또는 비밀번호가 올바르지 않습니다.',
           'auth/user-not-found': '등록되지 않은 이메일입니다.',
           'auth/wrong-password': '비밀번호가 올바르지 않습니다.',
-          'auth/email-already-in-use': '이미 가입된 이메일입니다.',
+          'auth/email-already-in-use': '이미 가입된 이메일입니다. 로그인하거나 다른 이메일을 사용해 주세요.',
           'auth/weak-password': '비밀번호는 6자 이상으로 입력해 주세요.',
+          'auth/operation-not-allowed': 'Firebase 콘솔에서 이메일/비밀번호 로그인을 활성화해 주세요.',
+          'auth/user-disabled': '비활성화된 계정입니다. 관리자에게 문의해 주세요.',
           'auth/invalid-email': '이메일 주소 형식을 확인해 주세요.',
           'auth/requires-recent-login': '보안을 위해 다시 로그인한 뒤 비밀번호를 변경해 주세요.',
           'auth/network-request-failed': '네트워크 연결을 확인해 주세요.',
@@ -880,12 +883,13 @@
           if (methods.length > 0) {
             checkedEmail = '';
             $('emailCheckMessage').textContent = '이미 가입된 이메일입니다.';
-            alert('이미 가입된 이메일입니다.');
+            alert('이미 가입된 이메일입니다. 다른 이메일을 사용해 주세요.');
           } else {
-            // 이메일 열거 방지 설정이 켜진 프로젝트에서는 Firebase가 항상 빈 배열을 반환할 수 있습니다.
-            checkedEmail = email;
-            $('emailCheckMessage').textContent = '중복 여부 확인 결과 사용 가능한 것으로 확인되었습니다. 최종 확인은 회원가입 시 진행됩니다.';
-            alert('중복 확인 요청이 완료되었습니다. 회원가입 시 최종 확인됩니다.');
+            // 이메일 열거 방지 기능이 활성화되면 기존 이메일도 빈 배열로 반환될 수 있어
+            // 빈 배열만으로 사용 가능한 이메일이라고 확정하지 않습니다.
+            checkedEmail = '';
+            $('emailCheckMessage').textContent = 'Firebase 보안 설정으로 사전 중복 여부를 확인할 수 없습니다. 회원가입 요청 시 중복 여부가 최종 확인됩니다.';
+            alert('사전 중복 확인을 완료할 수 없습니다. 회원가입을 진행하면 Firebase가 중복 여부를 최종 확인합니다.');
           }
         } catch (error) {
           checkedEmail = '';
@@ -912,13 +916,17 @@
         } catch (error) {
           alert(authMessage(error));
         } finally {
-          setFormBusy(form, false);
-          setLoading(false);
+          try {
+            setFormBusy(form, false);
+          } finally {
+            setLoading(false);
+          }
         }
       });
 
       $('signupForm').addEventListener('submit', async event => {
         event.preventDefault();
+        const form = event.currentTarget;
         if (!configReady || !auth) {
           alert('Firebase 설정 파일(firebase-config.js)을 확인해 주세요.');
           return;
@@ -930,10 +938,12 @@
         }
         const name = $('signupName').value.trim();
         signupInProgress = true;
-        setFormBusy(event.currentTarget, true, '가입 처리 중...');
+        let authAccountCreated = false;
+        setFormBusy(form, true, '가입 처리 중...');
         setLoading(true, '회원가입을 처리하고 있습니다...');
         try {
           const credential = await createUserWithEmailAndPassword(auth, email, $('signupPassword').value);
+          authAccountCreated = true;
           await updateProfile(credential.user, { displayName: name });
           await setDoc(doc(db, 'users', credential.user.uid), {
             displayName: name, email: credential.user.email, createdAt: serverTimestamp()
@@ -944,20 +954,29 @@
           $('appView').hidden = true;
           $('authView').hidden = false;
           $('signupForm').reset();
+          checkedEmail = '';
+          $('emailCheckMessage').textContent = '';
           $('signupPanel').hidden = true;
           $('loginPanel').hidden = false;
           $('loginEmail').value = email;
           alert('회원가입이 되었습니다. 로그인해 주세요.');
         } catch (error) {
-          alert(authMessage(error));
-          // Auth 계정 생성 후 프로필 저장 단계에서 실패했을 수 있으므로 세션을 종료합니다.
+          if (authAccountCreated) {
+            alert('Firebase 계정은 생성되었지만 회원 프로필 저장에 실패했습니다. 다시 회원가입하지 말고 방금 입력한 이메일과 비밀번호로 로그인해 주세요.\n' + authMessage(error));
+          } else {
+            alert(authMessage(error));
+          }
+          // Auth 계정 생성 후 후속 단계에서 실패했을 수 있으므로 세션을 종료합니다.
           if (auth.currentUser) {
-            try { await signOut(auth); } catch (_) {}
+            try { await signOut(auth); } catch (signOutError) { console.error('가입 후 로그아웃 실패:', signOutError); }
           }
         } finally {
           signupInProgress = false;
-          setFormBusy(event.currentTarget, false);
-          setLoading(false);
+          try {
+            setFormBusy(form, false);
+          } finally {
+            setLoading(false);
+          }
         }
       });
       $('logoutBtn').addEventListener('click', async () => { try { await signOut(auth); } catch (error) { showToast('로그아웃에 실패했습니다.'); } });
@@ -1000,14 +1019,17 @@
           $('profilePassword').value = '';
           alert('회원 정보가 수정되었습니다.');
         } catch (error) {
-          if (newPassword && ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-mismatch'].includes(error.code)) {
+          if (newPassword && ['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-mismatch'].includes(error.code)) {
             alert('현재 비밀번호가 올바르지 않습니다.');
           } else {
             alert(authMessage(error));
           }
         } finally {
-          setFormBusy(form, false);
-          setLoading(false);
+          try {
+            setFormBusy(form, false);
+          } finally {
+            setLoading(false);
+          }
         }
       });
 
