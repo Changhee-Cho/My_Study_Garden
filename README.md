@@ -7,8 +7,10 @@ My Study Garden은 학습 내용을 기록하고 학습 습관을 꾸준히 관�
 
 SSAFY 17기 사전학습 과제 중 4-2 생성형 AI 활용 과제로 진행한
 프로젝트입니다.
+<img width="1794" height="897" alt="image" src="https://github.com/user-attachments/assets/4d4f9394-5ba0-4022-82c6-5aba17dc4428" />
 
 ## 주요 기능
+<img width="1794" height="2509" alt="image" src="https://github.com/user-attachments/assets/49f20696-d132-4bb1-aeea-2f74d45180ba" />
 
 ### 학습 기록 관리
 
