@@ -180,6 +180,8 @@
     .user-actions { display: flex; gap: 6px; }
     .profile-backdrop { position: fixed; inset: 0; background: rgba(40,60,43,.28); z-index: 20; display: grid; place-items: center; padding: 15px; }
     .profile-card { max-width: 460px; }
+    .account-delete-section { margin-top: 22px; padding-top: 15px; border-top: 1px solid #f0e5e3; }
+    .account-delete-section .hint { margin: 0 0 9px; color: #a36b65; }
     @media (max-width: 650px) { .auth-card, .profile-card { padding: 25px 19px; } .user-toolbar { align-items: flex-start; flex-direction: column; gap: 7px; } }
     @media (max-width: 650px) {
       body { padding: 20px 11px 35px; }
@@ -239,11 +241,7 @@
           <label for="signupName">이름</label>
           <input id="signupName" type="text" autocomplete="name" placeholder="표시할 이름" maxlength="40" required>
           <label for="signupEmail">아이디 (이메일)</label>
-          <div class="signup-email-row">
-            <input id="signupEmail" type="email" autocomplete="email" placeholder="이메일 주소" required>
-            <button class="btn btn-light" type="button" id="checkEmailBtn">중복 확인</button>
-          </div>
-          <p class="hint" id="emailCheckMessage" aria-live="polite"></p>
+          <input id="signupEmail" type="email" autocomplete="email" placeholder="이메일 주소" required>
           <label for="signupPassword">비밀번호</label>
           <input id="signupPassword" type="password" autocomplete="new-password" minlength="6" placeholder="6자 이상" required>
           <button class="btn btn-primary auth-submit" type="submit">회원가입</button>
@@ -280,6 +278,10 @@
             <button class="btn btn-light" type="button" id="closeProfile">취소</button>
           </div>
         </form>
+        <div class="account-delete-section">
+          <p class="hint">회원 탈퇴 시 계정과 저장된 모든 학습 기록이 삭제되며 복구할 수 없습니다.</p>
+          <button class="btn btn-danger" type="button" id="deleteAccountBtn">회원 탈퇴</button>
+        </div>
       </section>
     </div>
     <header class="page-header">
@@ -416,7 +418,7 @@
   <script type="module">
     // Firebase SDK 및 배포 시 생성되는 별도 설정 파일
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-    import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential, fetchSignInMethodsForEmail } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+    import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, updatePassword, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
     import { getFirestore, collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp, setLogLevel } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
     import { firebaseConfig } from './firebase-config.js';
 
@@ -800,13 +802,15 @@
           'auth/user-not-found': '등록되지 않은 이메일입니다.',
           'auth/wrong-password': '비밀번호가 올바르지 않습니다.',
           'auth/email-already-in-use': '이미 가입된 이메일입니다. 로그인하거나 다른 이메일을 사용해 주세요.',
+          'auth/credential-already-in-use': '이미 다른 계정에서 사용 중인 인증 정보입니다.',
           'auth/weak-password': '비밀번호는 6자 이상으로 입력해 주세요.',
           'auth/operation-not-allowed': 'Firebase 콘솔에서 이메일/비밀번호 로그인을 활성화해 주세요.',
           'auth/user-disabled': '비활성화된 계정입니다. 관리자에게 문의해 주세요.',
           'auth/invalid-email': '이메일 주소 형식을 확인해 주세요.',
           'auth/requires-recent-login': '보안을 위해 다시 로그인한 뒤 비밀번호를 변경해 주세요.',
           'auth/network-request-failed': '네트워크 연결을 확인해 주세요.',
-          'auth/too-many-requests': '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.'
+          'auth/too-many-requests': '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          'app/timeout': '서버 응답이 지연되고 있습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.'
         };
         return messages[error.code] || `요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.\n(${error.code || error.message || '알 수 없는 오류'})`;
       }
@@ -819,17 +823,28 @@
         const button = form.querySelector('button[type="submit"]');
         if (!button) return;
         if (busy) {
-          button.dataset.originalText = button.textContent;
+          if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
           button.disabled = true;
           button.textContent = busyText;
         } else {
           button.disabled = false;
           button.textContent = button.dataset.originalText || button.textContent;
+          delete button.dataset.originalText;
         }
       }
 
+      // 네트워크 요청이 응답하지 않을 때도 화면의 로딩이 영구적으로 유지되지 않도록 제한 시간을 둡니다.
+      function withTimeout(promise, label, timeoutMs = 20000) {
+        let timer;
+        const timeout = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Object.assign(
+            new Error(`${label} 요청 시간이 초과되었습니다.`), { code: 'app/timeout' }
+          )), timeoutMs);
+        });
+        return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+      }
+
       let signupInProgress = false;
-      let checkedEmail = '';
       let passwordConfirmResolve = null;
       function requestCurrentPassword() {
         return new Promise(resolve => {
@@ -855,49 +870,10 @@
 
       $('showSignup').addEventListener('click', () => {
         $('loginPanel').hidden = true; $('signupPanel').hidden = false;
-        $('emailCheckMessage').textContent = ''; checkedEmail = ''; showAuthError('');
+        showAuthError('');
       });
       $('showLogin').addEventListener('click', () => {
         $('signupPanel').hidden = true; $('loginPanel').hidden = false; showAuthError('');
-      });
-
-      $('signupEmail').addEventListener('input', () => {
-        checkedEmail = '';
-        $('emailCheckMessage').textContent = '';
-      });
-      $('checkEmailBtn').addEventListener('click', async () => {
-        const email = $('signupEmail').value.trim().toLowerCase();
-        if (!email || !$('signupEmail').checkValidity()) {
-          alert('올바른 이메일 주소를 입력해 주세요.');
-          $('signupEmail').focus();
-          return;
-        }
-        if (!configReady || !auth) {
-          alert('Firebase 설정을 불러오지 못했습니다. 배포 설정을 확인해 주세요.');
-          return;
-        }
-        setLoading(true, '이메일 중복 여부를 확인하고 있습니다...');
-        $('checkEmailBtn').disabled = true;
-        try {
-          const methods = await fetchSignInMethodsForEmail(auth, email);
-          if (methods.length > 0) {
-            checkedEmail = '';
-            $('emailCheckMessage').textContent = '이미 가입된 이메일입니다.';
-            alert('이미 가입된 이메일입니다. 다른 이메일을 사용해 주세요.');
-          } else {
-            // 이메일 열거 방지 기능이 활성화되면 기존 이메일도 빈 배열로 반환될 수 있어
-            // 빈 배열만으로 사용 가능한 이메일이라고 확정하지 않습니다.
-            checkedEmail = '';
-            $('emailCheckMessage').textContent = 'Firebase 보안 설정으로 사전 중복 여부를 확인할 수 없습니다. 회원가입 요청 시 중복 여부가 최종 확인됩니다.';
-            alert('사전 중복 확인을 완료할 수 없습니다. 회원가입을 진행하면 Firebase가 중복 여부를 최종 확인합니다.');
-          }
-        } catch (error) {
-          checkedEmail = '';
-          alert(authMessage(error));
-        } finally {
-          $('checkEmailBtn').disabled = false;
-          setLoading(false);
-        }
       });
 
       $('loginForm').addEventListener('submit', async event => {
@@ -911,7 +887,7 @@
         setFormBusy(form, true, '로그인 중...');
         setLoading(true, '로그인 중입니다...');
         try {
-          await signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPassword').value);
+          await withTimeout(signInWithEmailAndPassword(auth, $('loginEmail').value.trim(), $('loginPassword').value), '로그인');
           showAuthError('');
         } catch (error) {
           alert(authMessage(error));
@@ -932,30 +908,24 @@
           return;
         }
         const email = $('signupEmail').value.trim().toLowerCase();
-        if (checkedEmail && checkedEmail !== email) {
-          alert('이메일 주소가 변경되었습니다. 다시 중복 확인해 주세요.');
-          return;
-        }
         const name = $('signupName').value.trim();
         signupInProgress = true;
         let authAccountCreated = false;
         setFormBusy(form, true, '가입 처리 중...');
         setLoading(true, '회원가입을 처리하고 있습니다...');
         try {
-          const credential = await createUserWithEmailAndPassword(auth, email, $('signupPassword').value);
+          const credential = await withTimeout(createUserWithEmailAndPassword(auth, email, $('signupPassword').value), '회원가입');
           authAccountCreated = true;
-          await updateProfile(credential.user, { displayName: name });
-          await setDoc(doc(db, 'users', credential.user.uid), {
+          await withTimeout(updateProfile(credential.user, { displayName: name }), '회원 프로필 저장');
+          await withTimeout(setDoc(doc(db, 'users', credential.user.uid), {
             displayName: name, email: credential.user.email, createdAt: serverTimestamp()
-          }, { merge: true });
-          await signOut(auth);
+          }, { merge: true }), '회원 데이터 저장');
+          await withTimeout(signOut(auth), '회원가입 후 로그아웃');
           currentUser = null;
           records = [];
           $('appView').hidden = true;
           $('authView').hidden = false;
           $('signupForm').reset();
-          checkedEmail = '';
-          $('emailCheckMessage').textContent = '';
           $('signupPanel').hidden = true;
           $('loginPanel').hidden = false;
           $('loginEmail').value = email;
@@ -972,10 +942,11 @@
           }
         } finally {
           signupInProgress = false;
-          try {
-            setFormBusy(form, false);
-          } finally {
-            setLoading(false);
+          setLoading(false);
+          setFormBusy(form, false);
+          // 가입 요청이 지연되었다가 뒤늦게 완료된 경우에도 가입 화면에 머물도록 세션을 정리합니다.
+          if (auth.currentUser && $('signupPanel').hidden === false) {
+            try { await signOut(auth); } catch (cleanupError) { console.error('가입 세션 정리 실패:', cleanupError); }
           }
         }
       });
@@ -988,6 +959,50 @@
       });
       $('closeProfile').addEventListener('click', () => $('profileModal').hidden = true);
       $('profileModal').addEventListener('click', event => { if (event.target === $('profileModal')) $('profileModal').hidden = true; });
+
+      $('deleteAccountBtn').addEventListener('click', async () => {
+        if (!currentUser || !currentUser.email) {
+          alert('로그인 정보를 확인할 수 없습니다. 다시 로그인해 주세요.');
+          return;
+        }
+        const confirmed = confirm('정말 회원 탈퇴하시겠습니까?\n회원 계정과 모든 학습 기록이 영구적으로 삭제되며 복구할 수 없습니다.');
+        if (!confirmed) return;
+
+        const button = $('deleteAccountBtn');
+        button.disabled = true;
+        setLoading(true, '회원 탈퇴를 처리하고 있습니다...');
+        try {
+          const password = await requestCurrentPassword();
+          if (password === null) return;
+
+          const user = currentUser;
+          const credential = EmailAuthProvider.credential(user.email, password);
+          await withTimeout(reauthenticateWithCredential(user, credential), '현재 비밀번호 확인');
+
+          // Firestore의 records 하위 컬렉션과 사용자 프로필을 먼저 삭제합니다.
+          const recordsRef = collection(db, 'users', user.uid, 'records');
+          const snapshot = await withTimeout(getDocs(recordsRef), '학습 기록 조회');
+          await withTimeout(Promise.all(snapshot.docs.map(item => deleteDoc(item.ref))), '학습 기록 삭제');
+          await withTimeout(deleteDoc(doc(db, 'users', user.uid)), '회원 프로필 삭제');
+
+          // 데이터 삭제가 끝난 뒤 Firebase Authentication 계정을 삭제합니다.
+          await withTimeout(deleteUser(user), '회원 계정 삭제');
+          records = [];
+          currentUser = null;
+          $('profileModal').hidden = true;
+          alert('회원 탈퇴가 완료되었습니다. 이용해 주셔서 감사합니다.');
+        } catch (error) {
+          if (['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/wrong-password', 'auth/user-mismatch'].includes(error.code)) {
+            alert('현재 비밀번호가 올바르지 않습니다.');
+          } else {
+            alert(authMessage(error));
+          }
+        } finally {
+          button.disabled = false;
+          setLoading(false);
+        }
+      });
+
       $('profileForm').addEventListener('submit', async event => {
         event.preventDefault();
         // 비밀번호 입력 모달을 기다리거나 Firebase 응답을 기다리는 동안에도
@@ -1007,13 +1022,13 @@
             const oldPassword = await requestCurrentPassword();
             if (oldPassword === null) return;
             const credential = EmailAuthProvider.credential(currentUser.email, oldPassword);
-            await reauthenticateWithCredential(currentUser, credential);
-            await updatePassword(currentUser, newPassword);
+            await withTimeout(reauthenticateWithCredential(currentUser, credential), '현재 비밀번호 확인');
+            await withTimeout(updatePassword(currentUser, newPassword), '비밀번호 변경');
           }
-          await updateProfile(currentUser, { displayName: name });
-          await setDoc(doc(db, 'users', currentUser.uid), {
+          await withTimeout(updateProfile(currentUser, { displayName: name }), '이름 변경');
+          await withTimeout(setDoc(doc(db, 'users', currentUser.uid), {
             displayName: name, email: currentUser.email, updatedAt: serverTimestamp()
-          }, { merge: true });
+          }, { merge: true }), '회원 정보 저장');
           $('headerUserName').textContent = name;
           $('profileModal').hidden = true;
           $('profilePassword').value = '';
@@ -1054,7 +1069,7 @@
           }
           setLoading(true, '학습 데이터를 불러오고 있습니다...');
           try {
-            records = await loadCloudRecords();
+            records = await withTimeout(loadCloudRecords(), '학습 데이터 불러오기', 20000);
             $('headerUserName').textContent = user.displayName || user.email.split('@')[0];
             $('authView').hidden = true;
             $('appView').hidden = false;
